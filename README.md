@@ -97,6 +97,17 @@ Data:
 | MemInStream | [zizi32/MemInStream](https://huggingface.co/datasets/zizi32/MemInStream) (~310 GB) into `data/MemInStream/` | `MemInStream/annotations.json` from the official repo, into `data/MemInStream/` |
 | OVO-Bench | [JoeLeelyf/OVO-Bench](https://huggingface.co/datasets/JoeLeelyf/OVO-Bench) `src_videos` (~44 GB) into `data/OVO-Bench/src_videos/` | `data/ovo_bench_new.json` from the official repo, into `data/OVO-Bench/` |
 
+## Precomputed embeddings and predictions
+
+[huggingface.co/datasets/jayananwani/SeekBack](https://huggingface.co/datasets/jayananwani/SeekBack) holds:
+- the SigLIP 2 frame and question embeddings for both benchmarks (2.5 GB);
+- every prediction file behind the tables above, including the MemInStream submission and the official OVO-Bench result files.
+
+```bash
+hf download jayananwani/SeekBack --repo-type dataset --local-dir artifacts
+mv artifacts/embeddings emb      # skip the embedding step of the run scripts
+```
+
 ## Reproduce
 
 ```bash
