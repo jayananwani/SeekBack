@@ -1,0 +1,45 @@
+{
+  "input_rows": 3799,
+  "excluded_open_ended_or_other": 0,
+  "policy": "All choice/binary/counting rows count in denominator; failed, unparseable and invalid-reference rows count as wrong.",
+  "multiple_choice": {
+    "total": 3799,
+    "correct": 1012,
+    "incorrect": 2760,
+    "prediction_failed_or_missing": 0,
+    "unparseable_prediction": 27,
+    "invalid_reference": 0,
+    "wrong": 2787,
+    "accuracy": 0.26638589102395366
+  },
+  "binary": {
+    "total": 0,
+    "correct": 0,
+    "incorrect": 0,
+    "prediction_failed_or_missing": 0,
+    "unparseable_prediction": 0,
+    "invalid_reference": 0,
+    "wrong": 0,
+    "accuracy": null
+  },
+  "counting": {
+    "total": 0,
+    "correct": 0,
+    "incorrect": 0,
+    "prediction_failed_or_missing": 0,
+    "unparseable_prediction": 0,
+    "invalid_reference": 0,
+    "wrong": 0,
+    "accuracy": null
+  },
+  "overall": {
+    "total": 3799,
+    "correct": 1012,
+    "incorrect": 2760,
+    "prediction_failed_or_missing": 0,
+    "unparseable_prediction": 27,
+    "invalid_reference": 0,
+    "wrong": 2787,
+    "accuracy": 0.26638589102395366
+  }
+}

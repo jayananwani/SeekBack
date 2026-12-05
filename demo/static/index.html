@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeekBack · streaming video memory</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e7e9ee; --mute:#9aa3b2;
+    --accent:#6ea8fe; --point:#f4a261; --win:#2a9d8f; --uni:#8d99ae; --recent:#e76f51; --ok:#52c41a; --bad:#ff4d4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .tag{font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:var(--mute)}
+  header .health{margin-left:auto;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;padding:18px 22px;max-width:1500px;margin:auto}
+  @media (max-width:900px){
+    main{grid-template-columns:minmax(0,1fr);padding:10px 10px 96px;gap:10px}
+    header{padding:10px 12px;gap:8px} header h1{font-size:15px}
+    .panel{padding:12px;border-radius:10px}
+    video{aspect-ratio:4/3;max-height:42vh}
+    .answers{grid-template-columns:1fr}
+    .ask{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#0f1115ee;backdrop-filter:blur(6px);
+         padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+    .ask input{font-size:16px;padding:13px 12px}
+    .ask button{padding:12px 14px}
+    .muted.hint{display:none}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));max-height:230px}
+    .strip img{height:36px}
+    .voice{overflow-wrap:anywhere}
+    button{padding:11px 14px}
+  }
+  html,body{max-width:100%;overflow-x:hidden}
+  main>*{min-width:0}
+  .panel{min-width:0;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{flex:1}
+  button{background:#232835;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+  button:hover{border-color:#3a4252}
+  button.on{background:var(--accent);color:#0b1020;border-color:var(--accent);font-weight:600}
+  button:disabled{opacity:.45;cursor:default}
+  video{width:100%;border-radius:10px;background:#000;aspect-ratio:16/9;object-fit:contain}
+  .row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .stat{font-size:13px;color:var(--mute)}
+  .stat b{color:var(--text);font-variant-numeric:tabular-nums}
+  .ask{display:flex;gap:8px}
+  .ask input{flex:1;background:#0f1218;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:11px 12px;font:inherit}
+  .answers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:12px;min-height:84px}
+  .card h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);font-weight:600}
+  .card.gpi{border-color:#2f4a77;background:#141c2b}
+  .card p{margin:0;font-size:15.5px;overflow-wrap:anywhere}
+  .card,.answers{min-width:0}
+  .card .t{font-size:12px;color:var(--mute);margin-top:6px}
+  .section{margin-top:16px}
+  .section h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);font-weight:600}
+  .timeline{position:relative;height:34px;background:#0f1218;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .span{position:absolute;top:0;bottom:0;background:rgba(244,162,97,.28);border-left:2px solid var(--point);border-right:2px solid var(--point)}
+  .tick{position:absolute;width:2px;border-radius:1px}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:6px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:3px}
+  .strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px;max-width:100%;min-width:0;-webkit-overflow-scrolling:touch}
+  .strip img{flex:0 0 auto}
+  .strip img{height:44px;border-radius:3px;opacity:.9}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:340px;overflow-y:auto;min-width:0}
+  .fr{position:relative}
+  .fr img{width:100%;border-radius:5px;display:block;border:2px solid transparent}
+  .fr span{position:absolute;left:4px;bottom:4px;font-size:10.5px;background:rgba(0,0,0,.7);padding:1px 4px;border-radius:3px}
+  .muted{color:var(--mute);font-size:13px}
+  .err{color:var(--bad);font-size:13px;margin-top:8px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #3a4252;border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .rec{color:var(--recent);font-weight:600}
+  #mic.live{background:var(--recent);border-color:var(--recent);color:#fff;animation:p 1.2s ease-in-out infinite}
+  @keyframes p{50%{box-shadow:0 0 0 6px rgba(231,111,81,.25)}}
+  #spk.on{background:var(--win);border-color:var(--win);color:#fff}
+  .voice{font-size:12.5px;color:var(--mute);margin-top:6px;min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SeekBack · Glance, Point, Inspect</h1><span class="tag">demo</span>
+  <span class="health"><span id="hdot" class="dot"></span><span id="htxt">checking…</span></span>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="tabs">
+      <button id="tabLive" class="on">Live camera</button>
+      <button id="tabVideo">Video file</button>
+    </div>
+    <video id="view" playsinline muted autoplay></video>
+    <div id="liveCtl" class="row">
+      <button id="startCam" class="on">Start back camera</button>
+      <button id="stopCam" disabled>Stop</button>
+      <span class="stat">watching <b id="clock">0:00</b> · stored <b id="nfr">0</b> frames</span>
+    </div>
+    <div id="videoCtl" class="row" style="display:none">
+      <input id="file" type="file" accept="video/*">
+      <span class="stat">indexed <b id="vready">–</b></span>
+    </div>
+    <p class="muted hint" style="margin-top:12px">The system keeps one frame per second. When you ask, it glances at the whole history, points to the moments it needs, then inspects them closely. In video mode, questions are asked at the current playback time.</p>
+  </section>
+
+  <section class="panel">
+    <div class="ask">
+      <input id="q" placeholder="Ask about anything that happened…" autocomplete="off">
+      <button id="mic" title="Tap to speak, tap again to stop">🎤</button>
+      <button id="spk" title="Read answers aloud">🔇</button>
+      <button id="askBtn" class="on">Ask</button>
+    </div>
+    <div id="voice" class="voice"></div>
+    <div id="err" class="err"></div>
+
+    <div class="answers">
+      <div class="card gpi"><h3>With memory (GPI)</h3><p id="aGpi" class="muted">—</p><div id="tGpi" class="t"></div></div>
+      <div class="card"><h3>Last 4 seconds only</h3><p id="aBase" class="muted">—</p><div id="tBase" class="t"></div></div>
+    </div>
+
+    <div class="section">
+      <h4>Where it looked</h4>
+      <div id="tl" class="timeline"></div>
+      <div class="axis"><span>0:00</span><span id="tlEnd">now</span></div>
+      <div class="legend">
+        <span><i style="background:var(--point)"></i>pointed by the model</span>
+        <span><i style="background:var(--win)"></i>similarity windows</span>
+        <span><i style="background:var(--uni)"></i>uniform</span>
+        <span><i style="background:var(--recent)"></i>recent</span>
+      </div>
+    </div>
+
+    <div class="section"><h4>1 · Glance <span id="pointTxt" class="muted" style="text-transform:none;letter-spacing:0"></span></h4><div id="glance" class="strip"><span class="muted">—</span></div></div>
+    <div class="section"><h4>2–3 · Point &amp; inspect</h4><div id="inspect" class="grid"><span class="muted">—</span></div></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const B = location.pathname.endsWith("/") ? location.pathname : location.pathname + "/";   // works at /video and /video/
+let sid = null, mode = "live", stream = null, timer = null, t0 = 0, sec = 0, poll = null;
+const fmt = t => `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+
+async function health(){
+  try{ const h = await (await fetch(B+"health")).json();
+       const ok = h.embedder && h.model_server;
+       $("hdot").style.background = ok ? "var(--ok)" : "var(--bad)";
+       $("htxt").textContent = ok ? "model ready" : "model server not reachable";
+  }catch{ $("hdot").style.background="var(--bad)"; $("htxt").textContent="server offline"; }
+}
+health(); setInterval(health, 15000);
+
+async function newSession(m){
+  const fd = new FormData(); fd.append("mode", m);
+  sid = (await (await fetch(B+"session",{method:"POST",body:fd})).json()).sid;
+}
+
+function setMode(m){
+  mode = m; $("tabLive").classList.toggle("on", m==="live"); $("tabVideo").classList.toggle("on", m==="video");
+  $("liveCtl").style.display = m==="live" ? "" : "none"; $("videoCtl").style.display = m==="video" ? "" : "none";
+  stopCam(); clearInterval(poll); sid = null; const v=$("view"); v.srcObject=null; v.removeAttribute("src"); v.controls = m==="video";
+}
+$("tabLive").onclick = () => setMode("live");
+$("tabVideo").onclick = () => setMode("video");
+
+/* ---------- live camera ---------- */
+$("startCam").onclick = async () => {
+  $("err").textContent = "";
+  try{
+    try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false}); }
+    catch(_){ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}},audio:false}); }
+  }
+  catch(e){ $("err").textContent = "Camera not available: " + e.message + " (the page must be opened over https or localhost)"; return; }
+  await newSession("live");
+  const v = $("view"); v.srcObject = stream; await v.play();
+  sec = 0; t0 = performance.now(); $("startCam").disabled = true; $("stopCam").disabled = false;
+  const canvas = document.createElement("canvas");
+  timer = setInterval(() => {
+    const w = v.videoWidth, h = v.videoHeight; if(!w) return;
+    const s = Math.min(1, 640 / Math.max(w,h)); canvas.width = w*s; canvas.height = h*s;
+    canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
+    const t = sec++;
+    canvas.toBlob(b => { const fd = new FormData(); fd.append("t", t); fd.append("image", b, "f.jpg");
+      fetch(B+"frame/"+sid,{method:"POST",body:fd}).then(r=>r.json()).then(j=>{$("nfr").textContent=j.n}).catch(()=>{}); }, "image/jpeg", 0.75);
+    $("clock").textContent = fmt((performance.now()-t0)/1000);
+  }, 1000);
+};
+function stopCam(){
+  clearInterval(timer); timer = null;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+  $("startCam").disabled = false; $("stopCam").disabled = true;
+}
+$("stopCam").onclick = stopCam;
+
+/* ---------- video file ---------- */
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  await newSession("video");
+  const v = $("view"); v.srcObject = null; v.src = URL.createObjectURL(f); v.controls = true;
+  $("vready").textContent = "uploading…";
+  const fd = new FormData(); fd.append("video", f);
+  await fetch(B+"upload/"+sid,{method:"POST",body:fd});
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    const s = await (await fetch(B+"status/"+sid)).json();
+    $("vready").textContent = s.done ? `all ${s.n} s` : `${s.n} s so far`;
+    if(s.done) clearInterval(poll);
+  }, 1500);
+};
+
+/* ---------- voice ---------- */
+/* ---------- voice: Whisper on the server (tap to start, tap to stop) ---------- */
+let rec = null, chunks = [], micStream = null;
+const player = new Audio(); player.playsInline = true;
+function unlockAudio(){ // phones only allow sound that starts from a tap
+  player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; player.play().catch(()=>{});
+}
+$("mic").onclick = async () => {
+  unlockAudio();
+  if(rec && rec.state === "recording"){ rec.stop(); return; }
+  try{ micStream = micStream || await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
+  catch(e){ $("err").textContent = "Microphone not available: " + e.message; return; }
+  const type = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+  rec = new MediaRecorder(micStream, type ? {mimeType:type} : {}); chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    $("mic").classList.remove("live"); $("voice").innerHTML = '<span class="spin"></span> transcribing…';
+    const blob = new Blob(chunks, {type: rec.mimeType || "audio/webm"});
+    const fd = new FormData(); fd.append("audio", blob, blob.type.includes("mp4") ? "q.mp4" : "q.webm");
+    try{
+      const r = await fetch(B+"stt",{method:"POST",body:fd}); const j = await r.json();
+      if(!r.ok) throw new Error(j.detail || r.statusText);
+      if(!j.text){ $("voice").textContent = "Didn't catch that. Try again."; return; }
+      $("q").value = j.text; $("voice").textContent = `heard (${j.seconds}s): “${j.text}”`; ask();
+    }catch(e){ $("voice").textContent = ""; $("err").textContent = "Speech: " + e.message; }
+  };
+  rec.start(); $("mic").classList.add("live"); $("voice").textContent = "listening… tap 🎤 again when done";
+};
+let speak = localStorage.getItem("gpi_speak") === "1";
+function showSpk(){ $("spk").classList.toggle("on", speak); $("spk").textContent = speak ? "🔊" : "🔇"; }
+showSpk();
+$("spk").onclick = () => { speak = !speak; localStorage.setItem("gpi_speak", speak ? "1" : "0"); showSpk(); unlockAudio(); if(!speak) player.pause(); };
+async function say(text){
+  if(!speak || !text) return;
+  try{ const fd = new FormData(); fd.append("text", text);
+       const r = await fetch(B+"tts",{method:"POST",body:fd}); if(!r.ok) return;
+       player.src = URL.createObjectURL(await r.blob()); await player.play(); }catch(e){}
+}
+
+$("q").addEventListener("keydown", e => { if(e.key==="Enter") ask(); });
+$("askBtn").onclick = () => { unlockAudio(); ask(); };
+
+async function ask(){
+  const q = $("q").value.trim(); $("err").textContent = "";
+  if(!q) return;
+  if(!sid){ $("err").textContent = mode==="live" ? "Start the camera first." : "Choose a video first."; return; }
+  const fd = new FormData(); fd.append("question", q);
+  if(mode==="video") fd.append("now", Math.floor($("view").currentTime));
+  $("askBtn").disabled = true;
+  $("aGpi").innerHTML = '<span class="spin"></span> glancing, pointing, inspecting…'; $("aBase").innerHTML = '<span class="spin"></span>';
+  $("tGpi").textContent = $("tBase").textContent = "";
+  try{
+    const r = await fetch(B+"ask/"+sid,{method:"POST",body:fd});
+    if(!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    render(await r.json());
+  }catch(e){ $("err").textContent = e.message; $("aGpi").textContent = $("aBase").textContent = "—"; }
+  $("askBtn").disabled = false;
+}
+
+function render(d){
+  $("aGpi").textContent = d.answer; $("aGpi").classList.remove("muted"); say(d.answer);
+  $("aBase").textContent = d.baseline; $("aBase").classList.remove("muted");
+  const tm = d.timing;
+  $("tGpi").textContent = (tm.point ? `point ${tm.point}s · ` : "") + `inspect ${tm.inspect}s`;
+  $("tBase").textContent = `${tm.baseline}s`;
+  // timeline
+  const T = Math.max(d.now, 1), tl = $("tl"); tl.innerHTML = ""; $("tlEnd").textContent = fmt(d.now) + " (now)";
+  const x = t => (100 * t / T) + "%";
+  d.spans.forEach(([a,b]) => { const e = document.createElement("div"); e.className = "span"; e.style.left = x(a); e.style.width = `calc(${x(b-a)} + 2px)`; tl.appendChild(e); });
+  const ticks = [["pointed","var(--point)",4,26],["windows","var(--win)",4,18],["uniform","var(--uni)",4,12],["recent","var(--recent)",4,30]];
+  ticks.forEach(([k,c,top,h]) => (d[k]||[]).forEach(t => { const e = document.createElement("div"); e.className="tick"; e.style.left=x(t); e.style.top=top+"px"; e.style.height=h+"px"; e.style.background=c; tl.appendChild(e); }));
+  // glance strip
+  const g = $("glance"); g.innerHTML = "";
+  if(d.glance.length){ d.glance.forEach(t => { const i = new Image(); i.src = B+`img/${sid}/${t}`; i.title = fmt(t); g.appendChild(i); }); }
+  else g.innerHTML = '<span class="muted">short stream: all frames inspected directly</span>';
+  $("pointTxt").textContent = d.spans.length ? ` → model pointed to ${d.spans.map(([a,b])=>fmt(a)+"–"+fmt(b)).join(", ")}` : "";
+  // inspected frames
+  const src = {}; ["uniform","windows","pointed","recent"].forEach(k => (d[k]||[]).forEach(t => src[t]=k));
+  const col = {pointed:"var(--point)",windows:"var(--win)",uniform:"var(--uni)",recent:"var(--recent)"};
+  const ins = $("inspect"); ins.innerHTML = "";
+  Object.keys(src).map(Number).sort((a,b)=>a-b).forEach(t => {
+    const w = document.createElement("div"); w.className = "fr";
+    w.innerHTML = `<img src="${B}img/${sid}/${t}" style="border-color:${col[src[t]]}"><span>${fmt(t)}</span>`; ins.appendChild(w);
+  });
+}
+</script>
+</body>
+</html>

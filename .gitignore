@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+emb/
+runs/
+ext/
+results/*.jsonl
+results/*_details.jsonl
+demo/sessions/
+demo/.env
+*.log

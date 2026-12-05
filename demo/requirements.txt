@@ -1,0 +1,8 @@
+-r ../requirements.txt
+fastapi<0.116         # 0.115.14
+uvicorn               # 0.55.0
+python-multipart      # 0.0.34
+av                    # 19.0.2  (decodes browser audio, no ffmpeg binary needed)
+soundfile             # 0.14.0
+kokoro==0.9.4         # text to speech (Kokoro-82M)
+misaki==0.9.4

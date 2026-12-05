@@ -1,0 +1,8 @@
+# benchmark pipeline (versions used for the paper in comments)
+torch>=2.3            # 2.11.0
+transformers>=4.57    # 5.25.1 (SigLIP 2)
+accelerate            # 1.16.0
+numpy                 # 2.5.5
+opencv-python-headless  # 5.1.0
+requests              # 2.34.2
+# the model server runs in its own environment: pip install vllm  (0.25.1)
